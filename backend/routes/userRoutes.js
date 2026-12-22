@@ -16,10 +16,10 @@ router.use(auth, adminOnly);
 // GET /api/users - list all users (without passwords)
 router.get("/", async (req, res) => {
   try {
-    const users = await User.find().select("-password").sort({ createdAt: -1 });
+    const users = await User.find().select("-password -sessionVersion").sort({ createdAt: -1 });
     res.json(users);
   } catch (err) {
-    res.status(500).json({ message: "Server error: " + err.message });
+    res.status(err.code === 11000 ? 409 : 500).json({ message: err.code === 11000 ? "Account already exists" : "Request failed" });
   }
 });
 
@@ -58,7 +58,7 @@ router.post("/", async (req, res) => {
       createdAt: user.createdAt,
     });
   } catch (err) {
-    res.status(500).json({ message: "Server error: " + err.message });
+    res.status(err.code === 11000 ? 409 : 500).json({ message: err.code === 11000 ? "Account already exists" : "Request failed" });
   }
 });
 
@@ -80,7 +80,7 @@ router.put("/:id", async (req, res) => {
     if (!ROLES.includes(role)) {
       return res.status(400).json({ message: "Role must be admin or user" });
     }
-    if (id === req.user.id && role !== "admin") {
+    if (id.toLowerCase() === req.user.id && role !== "admin") {
       return res.status(400).json({ message: "You cannot remove your own admin role" });
     }
 
@@ -92,16 +92,16 @@ router.put("/:id", async (req, res) => {
 
     const user = await User.findByIdAndUpdate(
       id,
-      { name: name.trim(), email, role },
+      { $set: { name: name.trim(), email, role }, $inc: { sessionVersion: 1 } },
       { returnDocument: "after", runValidators: true }
-    ).select("-password");
+    ).select("-password -sessionVersion");
 
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
     res.json(user);
   } catch (err) {
-    res.status(500).json({ message: "Server error: " + err.message });
+    res.status(err.code === 11000 ? 409 : 500).json({ message: err.code === 11000 ? "Account already exists" : "Request failed" });
   }
 });
 
@@ -113,7 +113,7 @@ router.delete("/:id", async (req, res) => {
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({ message: "Invalid user id" });
     }
-    if (id === req.user.id) {
+    if (id.toLowerCase() === req.user.id) {
       return res.status(400).json({ message: "You cannot delete your own account" });
     }
 
@@ -127,7 +127,7 @@ router.delete("/:id", async (req, res) => {
 
     res.json({ message: "User deleted successfully" });
   } catch (err) {
-    res.status(500).json({ message: "Server error: " + err.message });
+    res.status(err.code === 11000 ? 409 : 500).json({ message: err.code === 11000 ? "Account already exists" : "Request failed" });
   }
 });
 

@@ -28,7 +28,7 @@ async function validateRecord(body, allowAll) {
   if (!mongoose.isValidObjectId(assignedTo)) return "Invalid assigned user";
 
   const user = await User.findById(assignedTo);
-  if (!user) return "Assigned user does not exist";
+  if (!user || user.role !== "user") return "Assigned user does not exist";
 
   return null;
 }
@@ -53,7 +53,7 @@ router.get("/mine", auth, async (req, res) => {
     const records = await Record.find({ assignedTo: req.user.id }).sort({ createdAt: -1 });
     res.json(records);
   } catch (err) {
-    res.status(500).json({ message: "Server error: " + err.message });
+    res.status(err.code === 11000 ? 409 : 500).json({ message: err.code === 11000 ? "Account already exists" : "Request failed" });
   }
 });
 
@@ -65,7 +65,7 @@ router.get("/", auth, adminOnly, async (req, res) => {
       .sort({ createdAt: -1 });
     res.json(records);
   } catch (err) {
-    res.status(500).json({ message: "Server error: " + err.message });
+    res.status(err.code === 11000 ? 409 : 500).json({ message: err.code === 11000 ? "Account already exists" : "Request failed" });
   }
 });
 
@@ -94,7 +94,7 @@ router.post("/", auth, adminOnly, async (req, res) => {
     const record = await Record.create(pickFields(body));
     res.status(201).json(record);
   } catch (err) {
-    res.status(500).json({ message: "Server error: " + err.message });
+    res.status(err.code === 11000 ? 409 : 500).json({ message: err.code === 11000 ? "Account already exists" : "Request failed" });
   }
 });
 
@@ -110,19 +110,14 @@ router.put("/:id/status", auth, async (req, res) => {
       return res.status(400).json({ message: "Status must be Todo, Attempted or Solved" });
     }
 
-    const record = await Record.findById(req.params.id);
-    if (!record) return res.status(404).json({ message: "Record not found" });
-
-    // Only the user the record is assigned to may change it
-    if (record.assignedTo.toString() !== req.user.id) {
-      return res.status(403).json({ message: "You can only update your own records" });
-    }
-
-    record.status = status;
-    await record.save();
+    const record = await Record.findOneAndUpdate(
+      { _id: req.params.id, assignedTo: req.user.id },
+      { $set: { status } }, { returnDocument: "after", runValidators: true }
+    );
+    if (!record) return res.status(404).json({ message: "Assignment not found" });
     res.json(record);
   } catch (err) {
-    res.status(500).json({ message: "Server error: " + err.message });
+    res.status(err.code === 11000 ? 409 : 500).json({ message: err.code === 11000 ? "Account already exists" : "Request failed" });
   }
 });
 
@@ -144,7 +139,7 @@ router.put("/:id", auth, adminOnly, async (req, res) => {
 
     res.json(record);
   } catch (err) {
-    res.status(500).json({ message: "Server error: " + err.message });
+    res.status(err.code === 11000 ? 409 : 500).json({ message: err.code === 11000 ? "Account already exists" : "Request failed" });
   }
 });
 
@@ -159,7 +154,7 @@ router.delete("/:id", auth, adminOnly, async (req, res) => {
 
     res.json({ message: "Record deleted successfully" });
   } catch (err) {
-    res.status(500).json({ message: "Server error: " + err.message });
+    res.status(err.code === 11000 ? 409 : 500).json({ message: err.code === 11000 ? "Account already exists" : "Request failed" });
   }
 });
 

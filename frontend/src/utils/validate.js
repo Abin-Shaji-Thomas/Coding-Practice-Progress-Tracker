@@ -7,6 +7,7 @@ export function isValidEmail(email) {
 
 // Returns an error message if the password is weak, or "" if it is strong.
 export function passwordError(password) {
+  if (new TextEncoder().encode(password).length > 72) return "Maximum 72 UTF-8 bytes";
   if (password.length < 8) return "Password must be at least 8 characters long";
   if (!/[A-Z]/.test(password)) return "Password must contain an uppercase letter";
   if (!/[a-z]/.test(password)) return "Password must contain a lowercase letter";

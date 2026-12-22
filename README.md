@@ -20,7 +20,7 @@ A role-based MERN web application for tracking coding practice. An **Admin** add
 ## Features
 
 **Authentication (all users)**
-- Sign up with validation: required fields, valid email, strong password (min 8 characters with uppercase, lowercase, number and special character), confirm password and role selection
+- Sign up with validation: required fields, valid email, strong password (min 8 characters with uppercase, lowercase, number and special character), confirm password (student accounts only)
 - JWT-based login with redirect by role (Admin → `/admin`, User → `/dashboard`)
 - Logout
 - Change password (old password required, same strength rule)
@@ -138,3 +138,15 @@ npm run dev              # runs on http://localhost:5173
 | GET    | `/api/records/mine`         | Logged in   | Records assigned to me    |
 | GET    | `/api/stats`                | Admin       | Counts for the admin home |
 | GET    | `/api/health`               | Public      | API and database check    |
+
+## V3 deployment and account recovery
+
+Use a new random JWT_SECRET of at least 32 bytes, kept in the backend environment only. Set CLIENT_URL to the exact frontend origin, and VITE_API_URL to the HTTPS backend including /api. Old tokens expire at rollout. Clear old local storage on shared machines. V3 keeps new sessions in tab storage for at most eight hours.
+
+Review all existing admins with the database owner before exposing the service. Public signup used to permit admin creation. In a trusted MongoDB console, after verifying ownership of the first student account, promote only that specific account using its exact ObjectId.
+
+    db.users.updateOne({_id:ObjectId("REPLACE_WITH_VERIFIED_ID"),role:"user"},{$set:{role:"admin"},$inc:{sessionVersion:1}})
+
+Sign in again. Subsequent promotions require an admin. Account edits invalidate all sessions, including your own. Password changes refresh only the current tab. Login throttling is per process. Configure a shared edge limit for multi-instance deployments. Demo seeding requires ALLOW_DEMO_SEED=yes on a disposable development database.
+
+Run node --test in backend after npm ci. Build with npm run build in frontend. Before deployment, check real Atlas persistence, two simultaneous student accounts, account demotion and deletion, bulk assignment, and the production CORS origin.

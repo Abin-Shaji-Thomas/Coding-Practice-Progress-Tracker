@@ -9,7 +9,14 @@ const app = express();
 
 // Allow requests only from our frontend (CLIENT_URL)
 app.use(cors({ origin: process.env.CLIENT_URL || "http://localhost:5173" }));
-app.use(express.json());
+app.disable("x-powered-by");
+app.use(express.json({ limit: "16kb" }));
+app.use("/api", require("./middleware/guard"));
+app.use("/api", (req, res, next) => {
+  if (Buffer.byteLength(process.env.JWT_SECRET || "") < 32)
+    return res.status(503).json({ message: "Authentication is not configured" });
+  next();
+});
 
 // Health check route, useful to see if the API is running
 app.get("/", (req, res) => {
@@ -22,7 +29,7 @@ app.use("/api", async (req, res, next) => {
     await connectDB();
     next();
   } catch (err) {
-    console.error("Database connection failed:", err.message);
+    console.error("Database connection failed");
     res.status(500).json({ message: "Could not connect to the database" });
   }
 });
@@ -41,6 +48,12 @@ app.use("/api/stats", require("./routes/statsRoutes"));
 // Unknown routes
 app.use((req, res) => {
   res.status(404).json({ message: "Route not found" });
+});
+
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = [400, 413, 415].includes(err.status) ? err.status : 500;
+  res.status(status).json({ message: status === 500 ? "Service error" : "Invalid request body" });
 });
 
 // Start the server only when this file is run directly (node server.js).

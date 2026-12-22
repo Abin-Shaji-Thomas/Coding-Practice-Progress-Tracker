@@ -11,7 +11,6 @@ function Signup() {
     email: "",
     password: "",
     confirmPassword: "",
-    role: "",
   });
   const [errors, setErrors] = useState({}); // error message for each field
   const [serverError, setServerError] = useState("");
@@ -32,7 +31,6 @@ function Signup() {
     else if (passwordError(form.password)) errs.password = passwordError(form.password);
     if (!form.confirmPassword) errs.confirmPassword = "Please confirm your password";
     else if (form.password !== form.confirmPassword) errs.confirmPassword = "Passwords do not match";
-    if (!form.role) errs.role = "Please select a role";
     return errs;
   }
 
@@ -110,20 +108,7 @@ function Signup() {
                 <div className="invalid-feedback">{errors.confirmPassword}</div>
               </div>
 
-              <div className="mb-3">
-                <label className="form-label">Role</label>
-                <select
-                  name="role"
-                  className={"form-select" + (errors.role ? " is-invalid" : "")}
-                  value={form.role}
-                  onChange={handleChange}
-                >
-                  <option value="">-- Select role --</option>
-                  <option value="admin">Admin</option>
-                  <option value="user">User</option>
-                </select>
-                <div className="invalid-feedback">{errors.role}</div>
-              </div>
+              <p>New accounts are created as students.</p>
 
               <button className="btn btn-primary w-100" disabled={loading}>
                 {loading ? "Creating account..." : "Sign Up"}

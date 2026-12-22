@@ -6,6 +6,7 @@
 //  - their old records are deleted before the new ones are added
 // The admin account is never touched.
 require("dotenv").config({ quiet: true });
+if (process.env.NODE_ENV === "production" || process.env.ALLOW_DEMO_SEED !== "yes") throw Error("Demo seeding is disabled");
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 const User = require("./models/User");

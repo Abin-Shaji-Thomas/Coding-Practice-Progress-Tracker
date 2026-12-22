@@ -7,7 +7,7 @@ const api = axios.create({
 
 // Before every request, attach the JWT token (if the user is logged in)
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
+  const token = sessionStorage.getItem("token");
   if (token) {
     config.headers.Authorization = "Bearer " + token;
   }
@@ -23,3 +23,12 @@ export function getError(err) {
 }
 
 export default api;
+
+api.interceptors.response.use(response => response, error => {
+  if (error.response?.status === 401 && error.config?.headers?.Authorization === "Bearer " + sessionStorage.getItem("token")) {
+    sessionStorage.removeItem("token");
+    sessionStorage.removeItem("user");
+    window.location.replace("/login");
+  }
+  return Promise.reject(error);
+});

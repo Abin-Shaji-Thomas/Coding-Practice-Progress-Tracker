@@ -4,24 +4,24 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const auth = require("../middleware/auth");
-const { isValidEmail, isStrongPassword, ROLES, PASSWORD_RULE } = require("../utils/validate");
+const { isValidEmail, isStrongPassword, PASSWORD_RULE } = require("../utils/validate");
 
 const router = express.Router();
 
-// Creates a JWT token that is valid for 1 day
+// Creates a JWT token that is valid for eight hours
 function createToken(user) {
-  return jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, {
-    expiresIn: "1d",
+  return jwt.sign({ id: user._id, version: user.sessionVersion ?? 0 }, process.env.JWT_SECRET, {
+    expiresIn: "8h", algorithm: "HS256", audience: "tracker-web", issuer: "tracker-api",
   });
 }
 
 // POST /api/auth/signup
 router.post("/signup", async (req, res) => {
   try {
-    const { name, email, password, confirmPassword, role } = req.body || {};
+    const { name, email, password, confirmPassword } = req.body || {};
 
     // Validation
-    if (!name || !email || !password || !confirmPassword || !role) {
+    if (!name || !email || !password || !confirmPassword) {
       return res.status(400).json({ message: "All fields are required" });
     }
     if (!isValidEmail(email)) {
@@ -33,8 +33,8 @@ router.post("/signup", async (req, res) => {
     if (password !== confirmPassword) {
       return res.status(400).json({ message: "Passwords do not match" });
     }
-    if (!ROLES.includes(role)) {
-      return res.status(400).json({ message: "Role must be admin or user" });
+    if (req.body.role !== undefined && req.body.role !== "user") {
+      return res.status(400).json({ message: "Only student registration is available" });
     }
 
     const existing = await User.findOne({ email: email.toLowerCase() });
@@ -44,11 +44,11 @@ router.post("/signup", async (req, res) => {
 
     // Hash the password before saving
     const hashed = await bcrypt.hash(password, 10);
-    await User.create({ name: name.trim(), email, password: hashed, role });
+    await User.create({ name: name.trim(), email, password: hashed, role: "user" });
 
     res.status(201).json({ message: "Account created successfully. Please log in." });
   } catch (err) {
-    res.status(500).json({ message: "Server error: " + err.message });
+    res.status(err.code === 11000 ? 409 : 500).json({ message: err.code === 11000 ? "Account already exists" : "Request failed" });
   }
 });
 
@@ -77,7 +77,7 @@ router.post("/login", async (req, res) => {
       user: { id: user._id, name: user.name, email: user.email, role: user.role },
     });
   } catch (err) {
-    res.status(500).json({ message: "Server error: " + err.message });
+    res.status(err.code === 11000 ? 409 : 500).json({ message: err.code === 11000 ? "Account already exists" : "Request failed" });
   }
 });
 
@@ -107,11 +107,12 @@ router.put("/change-password", auth, async (req, res) => {
     }
 
     user.password = await bcrypt.hash(newPassword, 10);
+    user.$inc("sessionVersion", 1);
     await user.save();
 
-    res.json({ message: "Password changed successfully" });
+    res.json({ token: createToken(user), message: "Password changed successfully" });
   } catch (err) {
-    res.status(500).json({ message: "Server error: " + err.message });
+    res.status(err.code === 11000 ? 409 : 500).json({ message: err.code === 11000 ? "Account already exists" : "Request failed" });
   }
 });
 

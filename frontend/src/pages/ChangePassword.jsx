@@ -42,6 +42,7 @@ function ChangePassword() {
         oldPassword: form.oldPassword,
         newPassword: form.newPassword,
       });
+      sessionStorage.setItem("token", res.data.token);
       setSuccess(res.data.message);
       setForm(empty); // clear the form
     } catch (err) {

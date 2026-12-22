@@ -15,7 +15,7 @@ router.get("/", auth, adminOnly, async (req, res) => {
     const solvedRecords = await Record.countDocuments({ status: "Solved" });
     res.json({ totalUsers, totalRecords, solvedRecords });
   } catch (err) {
-    res.status(500).json({ message: "Server error: " + err.message });
+    res.status(err.code === 11000 ? 409 : 500).json({ message: err.code === 11000 ? "Account already exists" : "Request failed" });
   }
 });
 
